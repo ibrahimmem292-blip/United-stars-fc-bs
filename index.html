@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>United Stars FC</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081b13;color:#f4f7f4;font-family:Arial,sans-serif}
+header{background:#126b3a;padding:18px;text-align:center}header h1{margin:0}nav{display:flex;flex-wrap:wrap;justify-content:center;background:#123d2a}
+nav button{background:transparent;color:white;border:0;padding:14px;font-weight:bold;cursor:pointer}
+main{max-width:950px;margin:auto;padding:16px}.panel{background:#142b20;border-radius:12px;padding:16px;margin:12px 0}
+input,textarea,select{width:100%;padding:10px;margin:6px 0;border-radius:6px;border:1px solid #aaa}
+button.action{padding:10px 14px;margin:5px;background:#28a45b;color:white;border:0;border-radius:7px;cursor:pointer}
+.pitch{height:580px;max-width:460px;margin:15px auto;background:#267d42;border:3px solid white;position:relative;border-radius:5px;background-image:linear-gradient(90deg,transparent 49.5%,white 49.5%,white 50.5%,transparent 50.5%);overflow:hidden}
+.pitch:before{content:"";position:absolute;left:5%;right:5%;top:5%;bottom:5%;border:2px solid white}
+.pitch:after{content:"";position:absolute;width:36%;height:16%;left:32%;top:5%;border:2px solid white}
+.slot{position:absolute;transform:translate(-50%,-50%);text-align:center;width:86px;font-size:12px;font-weight:bold}
+.slot span{display:block;background:white;color:#116233;border-radius:50%;width:38px;height:38px;line-height:38px;margin:auto;border:2px solid #eee;font-size:15px}
+.card{background:#203b2c;padding:12px;margin:8px 0;border-radius:8px}.hidden{display:none}.muted{color:#b7c9bd}
+</style>
+</head>
+<body>
+<header><h1>UNITED STARS FC</h1><div>Club Online</div></header>
+<nav><button onclick="show('home')">HOME</button><button onclick="show('live')">LIVE</button><button onclick="show('lineup')">LINEUP</button><button onclick="show('players')">PLAYERS</button><button onclick="show('fixtures')">FIXTURES</button><button onclick="show('news')">NEWS</button><button onclick="show('manager')">MANAGER</button></nav>
+<main>
+<section id="home" class="panel"><h2>Welcome to United Stars FC</h2><p>Follow the team live, see the lineup, players, fixtures and club news.</p><div id="homeUpdates"></div></section>
+<section id="live" class="panel hidden"><h2>LIVE MATCH</h2><div id="liveBox">Manager has not set a live stream link yet.</div></section>
+<section id="lineup" class="panel hidden"><h2>STARTING LINEUP</h2><div id="pitch" class="pitch"></div><h3>Substitutes</h3><div id="subs"></div></section>
+<section id="players" class="panel hidden"><h2>PLAYERS</h2><div id="playerList"></div></section>
+<section id="fixtures" class="panel hidden"><h2>FIXTURES</h2><div id="fixtureList"></div></section>
+<section id="news" class="panel hidden"><h2>CLUB NEWS</h2><div id="newsList"></div></section>
+<section id="manager" class="panel hidden"><h2>MANAGER</h2><div id="loginBox"><input id="email" type="email" placeholder="Manager email"><input id="password" type="password" placeholder="Password"><button class="action" onclick="login()">Login</button><p id="loginStatus"></p></div>
+<div id="managerPanel" class="hidden">
+<button class="action" onclick="logout()">Logout</button><hr>
+<h3>Add player</h3><input id="pname" placeholder="Player name"><input id="pnum" placeholder="Shirt number"><select id="ppos"><option>GK</option><option>LB</option><option>CB</option><option>RB</option><option>LM</option><option>CM</option><option>RM</option><option>LW</option><option>ST</option><option>RW</option></select><button class="action" onclick="addPlayer()">Add player</button>
+<h3>Starting XI & substitutes</h3><p class="muted">Choose a player and slot. This supports duplicate positions through separate slots.</p><select id="assignPlayer"></select><select id="assignSlot"><option>GK</option><option>LB</option><option>LCB</option><option>RCB</option><option>RB</option><option>LM</option><option>LCM</option><option>RCM</option><option>RM</option><option>LW</option><option>ST</option><option>RW</option><option>SUB</option></select><button class="action" onclick="assignPlayer()">Assign</button><button class="action" onclick="clearLineup()">Clear lineup</button>
+<h3>Fixture</h3><input id="fopp" placeholder="Opponent"><input id="fdate" type="date"><input id="fvenue" placeholder="Venue"><input id="fscore" placeholder="Result (optional)"><button class="action" onclick="addFixture()">Publish fixture</button>
+<h3>News</h3><input id="ntitle" placeholder="News title"><textarea id="nbody" placeholder="News story"></textarea><button class="action" onclick="addNews()">Publish news</button>
+<h3>Live viewer link</h3><input id="liveurl" placeholder="Viewer URL"><button class="action" onclick="saveLive()">Save live link</button>
+<div id="manageLists"></div></div></section>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,onSnapshot,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyAamGnITIJhaTLLmPo7hLRU0-v1drfs1eI",authDomain:"united-stars-8a663.firebaseapp.com",projectId:"united-stars-8a663",storageBucket:"united-stars-8a663.firebasestorage.app",messagingSenderId:"540779611026",appId:"1:540779611026:web:5347eb6b1aded5ce4df74b"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),ref=doc(db,"club","data");
+let data={players:[],lineup:{},fixtures:[],news:[],live:"https://vdo.ninja/?view=UXSNJyj"},isManager=false;
+window.show=(id)=>{document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");};
+onSnapshot(ref,s=>{if(s.exists())data={...data,...s.data()};render();},e=>console.warn(e));
+onAuthStateChanged(auth,u=>{isManager=!!u;document.getElementById("loginBox").classList.toggle("hidden",isManager);document.getElementById("managerPanel").classList.toggle("hidden",!isManager);render();});
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function render(){
+document.getElementById("playerList").innerHTML=data.players.map(p=>`<div class="card">${esc(p.name)} — #${esc(p.number)} (${esc(p.position)})</div>`).join("")||"No players published yet.";
+document.getElementById("pitch").innerHTML="";let coords={"GK":[50,91],"LB":[14,73],"LCB":[37,73],"RCB":[63,73],"RB":[86,73],"LM":[15,50],"LCM":[38,50],"RCM":[62,50],"RM":[85,50],"LW":[15,25],"ST":[50,20],"RW":[85,25]};
+Object.entries(coords).forEach(([slot,xy])=>{let p=data.lineup?.[slot];let el=document.createElement("div");el.className="slot";el.style.left=xy[0]+"%";el.style.top=xy[1]+"%";el.innerHTML=`<span>${p?esc(p.number||"•"):"•"}</span>${p?esc(p.name):esc(slot)}`;document.getElementById("pitch").append(el);});
+let sub=Object.entries(data.lineup||{}).filter(([k])=>k==="SUB").map(([,p])=>p);document.getElementById("subs").innerHTML=sub.map(p=>`<div class="card">${esc(p.name)} #${esc(p.number)}</div>`).join("")||"No substitutes assigned.";
+document.getElementById("fixtureList").innerHTML=(data.fixtures||[]).map(f=>`<div class="card"><b>${esc(f.date||"Date TBC")}</b><br>vs ${esc(f.opponent)}<br>${esc(f.venue)} ${f.score?"<br>Result: "+esc(f.score):""}</div>`).join("")||"No fixtures published.";
+document.getElementById("newsList").innerHTML=(data.news||[]).map(n=>`<div class="card"><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></div>`).join("")||"No news yet.";
+let url=data.live||"";document.getElementById("liveBox").innerHTML=url?`<a style="color:#8de6a9" href="${esc(url)}" target="_blank">Open live match</a><iframe src="${esc(url)}" style="width:100%;height:300px;border:0;margin-top:12px" allow="camera;microphone;autoplay" allowfullscreen></iframe>`:"No live link set.";
+document.getElementById("homeUpdates").innerHTML=`<p>${data.fixtures?.length||0} fixtures • ${data.players?.length||0} players • ${data.news?.length||0} news updates</p>`;
+if(isManager){document.getElementById("assignPlayer").innerHTML=(data.players||[]).map((p,i)=>`<option value="${i}">${esc(p.name)} #${esc(p.number)}</option>`).join("");document.getElementById("liveurl").value=data.live||"";document.getElementById("manageLists").innerHTML=(data.players||[]).map((p,i)=>`<div class="card">${esc(p.name)} #${esc(p.number)} <button onclick="removePlayer(${i})">Remove</button></div>`).join("");}
+}
+async function save(){if(!isManager)return alert("Manager login required");try{await setDoc(ref,data);}catch(e){alert("Save failed: "+e.message);}}
+window.login=async()=>{try{await signInWithEmailAndPassword(auth,email.value,password.value);loginStatus.textContent="Logged in";}catch(e){loginStatus.textContent=e.message;}};
+window.logout=()=>signOut(auth);
+window.addPlayer=async()=>{if(!isManager)return;let name=pname.value.trim();if(!name)return alert("Enter a player name");data.players.push({name,number:pnum.value,position:ppos.value});pname.value="";pnum.value="";await save();};
+window.removePlayer=async(i)=>{if(!isManager)return;data.players.splice(i,1);await save();};
+window.assignPlayer=async()=>{if(!isManager)return;let p=data.players[Number(assignPlayer.value)];if(!p)return;let slot=assignSlot.value;if(slot==="SUB"){data.lineup.SUB=[...(data.lineup.SUB||[]),p];}else data.lineup[slot]=p;await save();};
+window.clearLineup=async()=>{if(!isManager)return;data.lineup={};await save();};
+window.addFixture=async()=>{if(!isManager)return;data.fixtures.push({opponent:fopp.value,date:fdate.value,venue:fvenue.value,score:fscore.value});await save();fopp.value=fdate.value=fvenue.value=fscore.value="";};
+window.addNews=async()=>{if(!isManager)return;data.news.unshift({title:ntitle.value,body:nbody.value});await save();ntitle.value=nbody.value="";};
+window.saveLive=async()=>{if(!isManager)return;data.live=liveurl.value;await save();};
+show("home");
+</script>
+</body></html>
